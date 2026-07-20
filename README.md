@@ -1,65 +1,63 @@
-# Ledgr API
+<div align="center">
 
-Express + Mongoose (MongoDB Atlas) backend for **Ledgr**, a private expense
-tracker. Multi-user (JWT httpOnly-cookie auth), with all the ported business
-logic (monthly summaries, daily split-subtraction, insights, idempotent
-recurring auto-log), receipt uploads, Web Push reminders, and CSV/JSON
-export + backup import.
+# Ledgr — the engine
 
-Pairs with the frontend repo **ledgr-frontend**.
+### The backend that keeps your spending honest.
 
-## Shared code
+**[Open the app →](https://ledgr-frontend-ten.vercel.app)**
 
-Domain logic shared with the frontend lives in `./shared` (the `@ledgr/shared`
-package) and is wired in as a local `file:` dependency, so this repo is fully
-self-contained. Keep `./shared` in sync with the frontend copy when it changes.
+</div>
 
-## Setup
+---
 
-```bash
-npm install
-cp .env.example .env   # fill MONGODB_URI + JWT_SECRET (minimum)
-```
+## What is Ledgr?
 
-Generate VAPID keys for push reminders (optional):
+Ledgr is a private, personal money tracker that treats **shared expenses as a
+first‑class citizen**. It merges a budget app — track *your* spending — with a
+Splitwise‑style ledger — track who owes you — and nets them together so every
+number reflects your **real share**.
 
-```bash
-npx web-push generate-vapid-keys   # paste into .env
-```
+This is the engine behind it: the part that does the accounting most trackers
+get wrong.
 
-## Run
+## Why the engine stands out
 
-```bash
-npm run dev      # tsx watch, http://localhost:4000
-npm start        # production (tsx)
-```
+> The moment you split a bill, most apps start lying about your spending.
 
-A local Mongo works too: `docker run -p 27017:27017 mongo:8` then set
-`MONGODB_URI=mongodb://127.0.0.1:27017/ledgr`.
+**It counts your real share, not the amount you fronted.**
+Pay ₹4,000 for dinner and split ₹3,000 to friends, and Ledgr records your
+spending as **₹1,000** everywhere — budgets, the calendar heatmap, and every
+insight — while the ₹3,000 sits in your friends' ledgers until they settle up.
+Split‑aware accounting is baked into the core, not bolted on.
 
-## Test / typecheck
+**Bills that log themselves — exactly once.**
+Recurring rules (rent, subscriptions, EMIs) post automatically on their day each
+month. If the app was closed, or a whole month was missed, the engine catches up
+on its own — and it will never double‑log the same bill, no matter how many times
+it runs.
 
-```bash
-npm test              # vitest + supertest + in-memory Mongo:
-                      # auth, per-user isolation, recurring idempotency,
-                      # budget replace, backup round-trip, shared units (19 tests)
-npm run typecheck
-```
+**Insight, not just arithmetic.**
+It doesn't just add up your month; it tells you where it's heading — "at this pace
+you'll exceed your budget by ₹X with N days left" — and surfaces week‑over‑week
+shifts, category spikes, quiet days, and your heaviest spending day.
 
-## Key env vars
+**Private by design.**
+Everyone's data is fully isolated. Passwords are hashed, sessions ride in a
+secure httpOnly cookie, and nothing is shared, sold, or mined. Your ledger is
+yours — export it or back it up any time.
 
-| Var | Purpose |
-|---|---|
-| `MONGODB_URI` | MongoDB Atlas / local connection string |
-| `JWT_SECRET` | session signing secret |
-| `CORS_ORIGIN` | allowed browser origin(s), e.g. the frontend URL |
-| `COOKIE_SECURE` | `true` in production (HTTPS-only cookie) |
-| `BUCKET_*` | AWS S3 receipt storage: `BUCKET_NAME` / `BUCKET_REGION` / `BUCKET_ACCESS_KEY` / `BUCKET_SECRET_KEY` (optional) |
-| `VAPID_*` | Web Push reminders (optional) |
-| `ENABLE_CRON` | in-process recurring + reminder scheduler |
+## What it powers
 
-## Deploy
+- Expenses, budgets, categories, and monthly summaries
+- Splitting across people, running balances, and settle‑up
+- Recurring bills with self‑healing, no‑double‑count auto‑logging
+- The insights engine — projections, trends, and spending mood
+- Receipt image storage
+- Daily reminder notifications
+- Full CSV export, JSON backup, and one‑tap restore
 
-Render / Railway / Fly, or the included `Dockerfile`. Set `COOKIE_SECURE=true`
-and `CORS_ORIGIN=https://your-frontend-domain`. The API exposes everything under
-`/api/*` on port 4000.
+<div align="center">
+
+*Your ledger. Your data. Your real numbers.*
+
+</div>
