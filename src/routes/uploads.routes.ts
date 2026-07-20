@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { env } from '../config/env';
-import { uploadReceipt } from '../config/cloudinary';
+import { uploadReceipt } from '../config/s3';
 import { requireAuth, userId } from '../middleware/auth';
 import { asyncHandler } from '../lib/http';
 import { ApiError } from '../lib/errors';
@@ -22,11 +22,11 @@ uploadsRouter.post(
   '/receipt',
   upload.single('file'),
   asyncHandler(async (req, res) => {
-    if (!env.cloudinary.enabled) {
+    if (!env.s3.enabled) {
       throw new ApiError(503, 'Receipt uploads are not configured on this server');
     }
     if (!req.file) throw ApiError.badRequest('No image file provided');
-    const url = await uploadReceipt(req.file.buffer, userId(req));
+    const url = await uploadReceipt(req.file.buffer, userId(req), req.file.mimetype);
     res.status(201).json({ url });
   }),
 );

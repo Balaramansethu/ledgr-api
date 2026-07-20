@@ -54,7 +54,7 @@ npm run typecheck
 | `JWT_SECRET` | session signing secret |
 | `CORS_ORIGIN` | allowed browser origin(s), e.g. the frontend URL |
 | `COOKIE_SECURE` | `true` in production (HTTPS-only cookie) |
-| `CLOUDINARY_*` | receipt uploads (optional) |
+| `BUCKET_*` | AWS S3 receipt storage: `BUCKET_NAME` / `BUCKET_REGION` / `BUCKET_ACCESS_KEY` / `BUCKET_SECRET_KEY` (optional) |
 | `VAPID_*` | Web Push reminders (optional) |
 | `ENABLE_CRON` | in-process recurring + reminder scheduler |
 

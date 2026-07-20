@@ -27,19 +27,20 @@ export const env = {
     .map((s) => s.trim())
     .filter(Boolean),
 
-  mongoUri: required('MONGODB_URI', 'mongodb://127.0.0.1:27017/ledgr'),
+  mongoUri: required('MONGODB_URI', 'mongodb+srv://baalaaraman:root@library-app.rt4hcke.mongodb.net/?appName=library-app'),
 
   jwtSecret: required('JWT_SECRET', 'dev-insecure-secret-change-me'),
   jwtExpiresIn: optional('JWT_EXPIRES_IN', '30d'),
   cookieSecure: bool('COOKIE_SECURE', false),
   cookieDomain: optional('COOKIE_DOMAIN'),
 
-  cloudinary: {
-    cloudName: optional('CLOUDINARY_CLOUD_NAME'),
-    apiKey: optional('CLOUDINARY_API_KEY'),
-    apiSecret: optional('CLOUDINARY_API_SECRET'),
+  s3: {
+    bucket: optional('BUCKET_NAME'),
+    region: optional('BUCKET_REGION'),
+    accessKey: optional('BUCKET_ACCESS_KEY'),
+    secretKey: optional('BUCKET_SECRET_KEY'),
     get enabled() {
-      return Boolean(this.cloudName && this.apiKey && this.apiSecret);
+      return Boolean(this.bucket && this.region && this.accessKey && this.secretKey);
     },
   },
 

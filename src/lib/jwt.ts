@@ -23,7 +23,6 @@ export function setAuthCookie(res: Response, token: string): void {
     httpOnly: true,
     secure: env.cookieSecure,
     sameSite: env.cookieSecure ? 'none' : 'lax',
-    domain: env.cookieDomain || undefined,
     maxAge: MAX_AGE_MS,
     path: '/',
   });
@@ -34,7 +33,6 @@ export function clearAuthCookie(res: Response): void {
     httpOnly: true,
     secure: env.cookieSecure,
     sameSite: env.cookieSecure ? 'none' : 'lax',
-    domain: env.cookieDomain || undefined,
     path: '/',
   });
 }
