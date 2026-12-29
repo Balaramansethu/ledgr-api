@@ -8,7 +8,7 @@ import { requireAuth, userId } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { asyncHandler } from '../lib/http';
 import { ApiError } from '../lib/errors';
-import { getDateParam, requireId } from '../lib/request';
+import { getDateParam, getNumberParam, getPageParams, requireId } from '../lib/request';
 import { getCategoryTotals } from '../services/expense.service';
 import { toExpenseDto, toSplitDto } from '../lib/dto';
 
@@ -17,17 +17,67 @@ expenseRouter.use(requireAuth);
 
 const uid = (req: import('express').Request) => new Types.ObjectId(userId(req));
 
-/** List expenses, optionally within [from, to). Newest first. */
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Builds the Mongo filter shared by the list endpoints: range, search and filters. */
+async function buildExpenseQuery(req: import('express').Request): Promise<Record<string, unknown>> {
+  const from = getDateParam(req, 'from');
+  const to = getDateParam(req, 'to');
+  const query: Record<string, unknown> = { userId: uid(req) };
+  if (from && to) query.createdAt = { $gte: from, $lt: to };
+
+  const q = (req.query.q as string | undefined)?.trim();
+  if (q) query.description = { $regex: escapeRegExp(q), $options: 'i' };
+
+  const category = req.query.category as string | undefined;
+  if (category) query.category = category;
+
+  const minAmount = getNumberParam(req, 'minAmount');
+  const maxAmount = getNumberParam(req, 'maxAmount');
+  if (minAmount !== null || maxAmount !== null) {
+    const amount: Record<string, number> = {};
+    if (minAmount !== null) amount.$gte = minAmount;
+    if (maxAmount !== null) amount.$lte = maxAmount;
+    query.amount = amount;
+  }
+
+  const personId = req.query.personId as string | undefined;
+  if (personId && Types.ObjectId.isValid(personId)) {
+    const expenseIds = await Split.find({ userId: uid(req), personId }).distinct('expenseId');
+    query._id = { $in: expenseIds };
+  }
+
+  return query;
+}
+
+/**
+ * List expenses, optionally within [from, to), searched by description (`q`)
+ * and filtered by category, amount range and person. Newest first.
+ * Paged with `?page=&pageSize=` (returns `total`); omitted, it returns the
+ * whole matching list as before.
+ */
 expenseRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    const from = getDateParam(req, 'from');
-    const to = getDateParam(req, 'to');
-    const query: Record<string, unknown> = { userId: uid(req) };
-    if (from && to) query.createdAt = { $gte: from, $lt: to };
+    const query = await buildExpenseQuery(req);
+    const pageParams = getPageParams(req);
 
-    const docs = await Expense.find(query).sort({ createdAt: -1 }).lean();
-    res.json({ expenses: docs.map(toExpenseDto) });
+    if (!pageParams) {
+      const docs = await Expense.find(query).sort({ createdAt: -1 }).lean();
+      res.json({ expenses: docs.map(toExpenseDto) });
+      return;
+    }
+
+    const { page, pageSize } = pageParams;
+    const [docs, total] = await Promise.all([
+      Expense.find(query)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * pageSize)
+        .limit(pageSize)
+        .lean(),
+      Expense.countDocuments(query),
+    ]);
+    res.json({ expenses: docs.map(toExpenseDto), total, page, pageSize });
   }),
 );
 

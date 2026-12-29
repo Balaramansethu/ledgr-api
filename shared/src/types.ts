@@ -95,3 +95,11 @@ export interface PersonBalance {
   personId: string;
   total: number;
 }
+
+/** Returned by GET /expenses when ?page= is passed. */
+export interface PaginatedExpensesDto {
+  expenses: ExpenseDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
