@@ -136,27 +136,38 @@ expenseRouter.put(
       splits: { personId: string; splitAmount: number }[];
     };
 
-    // Resolve person names, ignoring ids that don't belong to this user.
-    const personIds = body.splits.map((s) => s.personId).filter(Types.ObjectId.isValid);
+    // Resolve person names. Every personId must belong to this user, or the
+    // whole request is refused before anything is deleted.
+    const unknownIds = body.splits
+      .map((s) => s.personId)
+      .filter((id) => !Types.ObjectId.isValid(id));
+    if (unknownIds.length > 0) {
+      throw ApiError.badRequest(`Unknown person id(s): ${unknownIds.join(', ')}`);
+    }
+
+    const personIds = body.splits.map((s) => s.personId);
     const people = await Person.find({ userId: owner, _id: { $in: personIds } })
       .select('_id name')
       .lean();
     const nameById = new Map(people.map((p) => [p._id.toString(), p.name]));
 
+    const missingIds = personIds.filter((id) => !nameById.has(id));
+    if (missingIds.length > 0) {
+      throw ApiError.badRequest(`Unknown person id(s): ${missingIds.join(', ')}`);
+    }
+
     const now = new Date();
-    const entries = body.splits
-      .filter((s) => s.splitAmount > 0 && nameById.has(s.personId))
-      .map((s) => ({
-        userId: owner,
-        expenseId: expense._id,
-        personId: new Types.ObjectId(s.personId),
-        personName: nameById.get(s.personId)!,
-        totalAmount: body.totalAmount,
-        splitAmount: s.splitAmount,
-        description: body.description,
-        category: body.category,
-        createdAt: now,
-      }));
+    const entries = body.splits.map((s) => ({
+      userId: owner,
+      expenseId: expense._id,
+      personId: new Types.ObjectId(s.personId),
+      personName: nameById.get(s.personId)!,
+      totalAmount: body.totalAmount,
+      splitAmount: s.splitAmount,
+      description: body.description,
+      category: body.category,
+      createdAt: now,
+    }));
 
     await Split.deleteMany({ userId: owner, expenseId: expense._id });
     if (entries.length > 0) await Split.insertMany(entries);
