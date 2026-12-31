@@ -92,4 +92,65 @@ describe('expense search, filter and pagination', () => {
     expect(res.body.total).toBeUndefined();
     expect(res.body.page).toBeUndefined();
   });
+
+  it('rejects a personId that is not a valid id with a 400', async () => {
+    const agent = await newUser('badperson@example.com');
+    await agent.post('/api/expenses').send({ amount: 10, description: 'a', category: 'food' });
+
+    const res = await agent.get('/api/expenses?personId=not-a-valid-id');
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects a minAmount or maxAmount that is not a number with a 400', async () => {
+    const agent = await newUser('badamount@example.com');
+    await agent.post('/api/expenses').send({ amount: 10, description: 'a', category: 'food' });
+
+    const badMin = await agent.get('/api/expenses?minAmount=abc');
+    expect(badMin.status).toBe(400);
+
+    const badMax = await agent.get('/api/expenses?maxAmount=xyz');
+    expect(badMax.status).toBe(400);
+  });
+
+  it('rejects a whitespace-only minAmount or maxAmount with a 400', async () => {
+    const agent = await newUser('wsamount@example.com');
+    await agent.post('/api/expenses').send({ amount: 10, description: 'a', category: 'food' });
+
+    const badMin = await agent.get('/api/expenses?minAmount=%20');
+    expect(badMin.status).toBe(400);
+
+    const badMax = await agent.get('/api/expenses?maxAmount=%20');
+    expect(badMax.status).toBe(400);
+  });
+
+  it('treats a truly empty minAmount or maxAmount as not provided', async () => {
+    const agent = await newUser('emptyamount@example.com');
+    await agent.post('/api/expenses').send({ amount: 10, description: 'a', category: 'food' });
+    await agent.post('/api/expenses').send({ amount: 20, description: 'b', category: 'food' });
+
+    const res = await agent.get('/api/expenses?minAmount=&maxAmount=');
+    expect(res.status).toBe(200);
+    expect(res.body.expenses).toHaveLength(2);
+  });
+
+  it('breaks ties on the expense id, newest-inserted first, when timestamps match exactly', async () => {
+    const agent = await newUser('tiebreak@example.com');
+    const createdAt = new Date().toISOString();
+    for (let i = 0; i < 4; i += 1) {
+      await agent.post('/api/expenses').send({
+        amount: i + 1,
+        description: `tied ${i}`,
+        category: 'food',
+        createdAt,
+      });
+    }
+
+    const firstPage = await agent.get('/api/expenses?page=1&pageSize=2');
+    const secondPage = await agent.get('/api/expenses?page=2&pageSize=2');
+    const descriptions = [...firstPage.body.expenses, ...secondPage.body.expenses].map(
+      (e: { description: string }) => e.description,
+    );
+
+    expect(descriptions).toEqual(['tied 3', 'tied 2', 'tied 1', 'tied 0']);
+  });
 });

@@ -42,7 +42,8 @@ async function buildExpenseQuery(req: import('express').Request): Promise<Record
   }
 
   const personId = req.query.personId as string | undefined;
-  if (personId && Types.ObjectId.isValid(personId)) {
+  if (personId) {
+    if (!Types.ObjectId.isValid(personId)) throw ApiError.badRequest('personId must be a valid id');
     const expenseIds = await Split.find({ userId: uid(req), personId }).distinct('expenseId');
     query._id = { $in: expenseIds };
   }
@@ -63,7 +64,7 @@ expenseRouter.get(
     const pageParams = getPageParams(req);
 
     if (!pageParams) {
-      const docs = await Expense.find(query).sort({ createdAt: -1 }).lean();
+      const docs = await Expense.find(query).sort({ createdAt: -1, _id: -1 }).lean();
       res.json({ expenses: docs.map(toExpenseDto) });
       return;
     }
@@ -71,7 +72,7 @@ expenseRouter.get(
     const { page, pageSize } = pageParams;
     const [docs, total] = await Promise.all([
       Expense.find(query)
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * pageSize)
         .limit(pageSize)
         .lean(),
@@ -85,7 +86,7 @@ expenseRouter.get(
 expenseRouter.get(
   '/all',
   asyncHandler(async (req, res) => {
-    const docs = await Expense.find({ userId: uid(req) }).sort({ createdAt: -1 }).lean();
+    const docs = await Expense.find({ userId: uid(req) }).sort({ createdAt: -1, _id: -1 }).lean();
     res.json({ expenses: docs.map(toExpenseDto) });
   }),
 );

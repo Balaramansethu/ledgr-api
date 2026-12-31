@@ -27,12 +27,17 @@ export function getDateParam(req: Request, name: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** Parse an optional numeric query param, e.g. `?minAmount=10`. */
+/**
+ * Parse an optional numeric query param, e.g. `?minAmount=10`. Throws a 400
+ * when the param is present but not a valid number.
+ */
 export function getNumberParam(req: Request, name: string): number | null {
   const raw = req.query[name] as string | undefined;
   if (raw === undefined || raw === '') return null;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : null;
+  const trimmed = raw.trim();
+  const n = Number(trimmed);
+  if (trimmed === '' || !Number.isFinite(n)) throw ApiError.badRequest(`${name} must be a number`);
+  return n;
 }
 
 /**
