@@ -41,7 +41,8 @@ describe('deleting a custom category', () => {
     const recurringId = recurring.body.recurring.id;
 
     const del = await agent.delete(`/api/categories/${key}`);
-    expect(del.status).toBe(204);
+    expect(del.status).toBe(200);
+    expect(del.body).toEqual({ expensesMoved: 1, recurringMoved: 1 });
 
     const all = await agent.get('/api/expenses/all');
     const movedExpense = all.body.expenses.find((e: { id: string }) => e.id === expenseId);
@@ -60,5 +61,68 @@ describe('deleting a custom category', () => {
     const agent = await newUser('cat-missing@example.com');
     const res = await agent.delete('/api/categories/c_missing_1');
     expect(res.status).toBe(404);
+  });
+
+  it('400s a new expense or recurring rule that names a deleted category key', async () => {
+    const agent = await newUser('cat-reuse@example.com');
+
+    const category = await agent
+      .post('/api/categories')
+      .send({ name: 'Travel', icon: 'plane', color: '#654321' });
+    expect(category.status).toBe(201);
+    const key = category.body.category.key;
+
+    const del = await agent.delete(`/api/categories/${key}`);
+    expect(del.status).toBe(200);
+
+    const expense = await agent
+      .post('/api/expenses')
+      .send({ amount: 5, description: 'Taxi', category: 'other', customCategoryKey: key });
+    expect(expense.status).toBe(400);
+
+    const recurring = await agent.post('/api/recurring').send({
+      amount: 5,
+      description: 'Pass',
+      category: 'other',
+      customCategoryKey: key,
+      dayOfMonth: 1,
+    });
+    expect(recurring.status).toBe(400);
+  });
+
+  it('400s an update that moves an expense or recurring rule onto a deleted category key', async () => {
+    const agent = await newUser('cat-reuse-update@example.com');
+
+    const category = await agent
+      .post('/api/categories')
+      .send({ name: 'Books', icon: 'book', color: '#abcdef' });
+    expect(category.status).toBe(201);
+    const key = category.body.category.key;
+
+    const expense = await agent
+      .post('/api/expenses')
+      .send({ amount: 5, description: 'Notebook', category: 'other' });
+    expect(expense.status).toBe(201);
+
+    const recurring = await agent.post('/api/recurring').send({
+      amount: 5,
+      description: 'Magazine',
+      category: 'other',
+      dayOfMonth: 1,
+    });
+    expect(recurring.status).toBe(201);
+
+    const del = await agent.delete(`/api/categories/${key}`);
+    expect(del.status).toBe(200);
+
+    const expenseUpdate = await agent
+      .patch(`/api/expenses/${expense.body.expense.id}`)
+      .send({ customCategoryKey: key });
+    expect(expenseUpdate.status).toBe(400);
+
+    const recurringUpdate = await agent
+      .patch(`/api/recurring/${recurring.body.recurring.id}`)
+      .send({ customCategoryKey: key });
+    expect(recurringUpdate.status).toBe(400);
   });
 });

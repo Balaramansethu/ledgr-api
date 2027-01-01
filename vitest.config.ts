@@ -9,6 +9,6 @@ export default defineConfig({
     hookTimeout: 60_000,
     // One DB connection shared across the suite — run serially.
     pool: 'forks',
-    poolOptions: { forks: { singleFork: true } },
+    fileParallelism: false,
   },
 });
