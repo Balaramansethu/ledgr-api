@@ -136,30 +136,63 @@ expenseRouter.put(
       splits: { personId: string; splitAmount: number }[];
     };
 
-    // Resolve person names, ignoring ids that don't belong to this user.
-    const personIds = body.splits.map((s) => s.personId).filter(Types.ObjectId.isValid);
-    const people = await Person.find({ userId: owner, _id: { $in: personIds } })
+    // Resolve person names. Every personId must belong to this user, or the
+    // whole request is refused before anything changes. IDs are compared
+    // case-insensitively, a person listed twice is refused with a clear
+    // error, and every wrong id is reported once, in a single error.
+    const personIds = body.splits.map((s) => s.personId);
+
+    const seenKeys = new Set<string>();
+    const duplicateIds = new Set<string>();
+    for (const id of personIds) {
+      const key = id.toLowerCase();
+      if (seenKeys.has(key)) duplicateIds.add(id);
+      else seenKeys.add(key);
+    }
+    if (duplicateIds.size > 0) {
+      throw ApiError.badRequest(`Duplicate person id(s): ${[...duplicateIds].join(', ')}`);
+    }
+
+    const wrongIds = new Set<string>();
+    const validIds = personIds.filter((id) => {
+      const ok = Types.ObjectId.isValid(id);
+      if (!ok) wrongIds.add(id);
+      return ok;
+    });
+
+    const people = await Person.find({ userId: owner, _id: { $in: validIds } })
       .select('_id name')
       .lean();
     const nameById = new Map(people.map((p) => [p._id.toString(), p.name]));
 
-    const now = new Date();
-    const entries = body.splits
-      .filter((s) => s.splitAmount > 0 && nameById.has(s.personId))
-      .map((s) => ({
-        userId: owner,
-        expenseId: expense._id,
-        personId: new Types.ObjectId(s.personId),
-        personName: nameById.get(s.personId)!,
-        totalAmount: body.totalAmount,
-        splitAmount: s.splitAmount,
-        description: body.description,
-        category: body.category,
-        createdAt: now,
-      }));
+    for (const id of validIds) {
+      if (!nameById.has(id.toLowerCase())) wrongIds.add(id);
+    }
+    if (wrongIds.size > 0) {
+      throw ApiError.badRequest(`Unknown person id(s): ${[...wrongIds].join(', ')}`);
+    }
 
-    await Split.deleteMany({ userId: owner, expenseId: expense._id });
+    const now = new Date();
+    const entries = body.splits.map((s) => ({
+      userId: owner,
+      expenseId: expense._id,
+      personId: new Types.ObjectId(s.personId),
+      personName: nameById.get(s.personId.toLowerCase())!,
+      totalAmount: body.totalAmount,
+      splitAmount: s.splitAmount,
+      description: body.description,
+      category: body.category,
+      createdAt: now,
+    }));
+
+    // Save the new splits before removing the old ones, so a failed write
+    // (e.g. the database drops out) leaves the existing splits in place.
+    const oldIds = (
+      await Split.find({ userId: owner, expenseId: expense._id }).select('_id').lean()
+    ).map((d) => d._id);
+
     if (entries.length > 0) await Split.insertMany(entries);
+    if (oldIds.length > 0) await Split.deleteMany({ _id: { $in: oldIds } });
 
     const docs = await Split.find({ userId: owner, expenseId: expense._id }).lean();
     res.json({ splits: docs.map(toSplitDto) });
