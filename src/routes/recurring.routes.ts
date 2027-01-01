@@ -9,6 +9,7 @@ import { ApiError } from '../lib/errors';
 import { getTzOffset, requireId } from '../lib/request';
 import { processUserRecurring } from '../services/recurring.service';
 import { toRecurringDto } from '../lib/dto';
+import { assertCustomCategoryKey } from './category.routes';
 
 export const recurringRouter = Router();
 recurringRouter.use(requireAuth);
@@ -28,6 +29,7 @@ recurringRouter.post(
   validate(recurringInputSchema),
   asyncHandler(async (req, res) => {
     const body = req.body as Record<string, unknown>;
+    await assertCustomCategoryKey(uid(req), body.customCategoryKey as string | null | undefined);
     const doc = await RecurringExpense.create({
       userId: uid(req),
       amount: body.amount,
@@ -55,9 +57,13 @@ recurringRouter.patch(
   validate(recurringUpdateSchema),
   asyncHandler(async (req, res) => {
     const id = requireId(req);
+    const body = req.body as Record<string, unknown>;
+    if (body.customCategoryKey !== undefined) {
+      await assertCustomCategoryKey(uid(req), body.customCategoryKey as string | null);
+    }
     const doc = await RecurringExpense.findOneAndUpdate(
       { _id: id, userId: uid(req) },
-      { $set: req.body as Record<string, unknown> },
+      { $set: body },
       { new: true },
     );
     if (!doc) throw ApiError.notFound('Recurring rule not found');

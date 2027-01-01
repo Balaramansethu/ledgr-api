@@ -11,6 +11,7 @@ import { ApiError } from '../lib/errors';
 import { getDateParam, requireId } from '../lib/request';
 import { getCategoryTotals } from '../services/expense.service';
 import { toExpenseDto, toSplitDto } from '../lib/dto';
+import { assertCustomCategoryKey } from './category.routes';
 
 export const expenseRouter = Router();
 expenseRouter.use(requireAuth);
@@ -58,6 +59,7 @@ expenseRouter.post(
   validate(expenseInputSchema),
   asyncHandler(async (req, res) => {
     const body = req.body as Record<string, unknown>;
+    await assertCustomCategoryKey(uid(req), body.customCategoryKey as string | null | undefined);
     const doc = await Expense.create({
       userId: uid(req),
       amount: body.amount,
@@ -78,6 +80,9 @@ expenseRouter.patch(
   asyncHandler(async (req, res) => {
     const id = requireId(req);
     const body = req.body as Record<string, unknown>;
+    if (body.customCategoryKey !== undefined) {
+      await assertCustomCategoryKey(uid(req), body.customCategoryKey as string | null);
+    }
     const update: Record<string, unknown> = {};
     for (const key of ['amount', 'description', 'category', 'customCategoryKey', 'imageUrl']) {
       if (body[key] !== undefined) update[key] = body[key];
