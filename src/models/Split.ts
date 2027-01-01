@@ -1,4 +1,16 @@
-import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
+import mongoose, { Schema, type InferSchemaType, type Model, type Types } from 'mongoose';
+
+// mongoose.model(name, schema) throws "Cannot overwrite `<name>` model once
+// compiled" if called twice for the same name on the same mongoose instance.
+// The test runner re-evaluates this module per test file while mongoose's
+// own model registry stays shared across the process, so reuse an
+// already-compiled model instead of recompiling it. Calling through the
+// `mongoose` object (not a destructured `model` import) matters: a
+// destructured binding is captured once, before any guard code below it
+// could take effect.
+function registerModel<T extends Model<any>>(name: string, compile: () => T): T {
+  return (mongoose.models[name] as T | undefined) ?? compile();
+}
 
 const splitSchema = new Schema(
   {
@@ -21,4 +33,4 @@ splitSchema.index({ userId: 1, personId: 1 });
 
 export type SplitDoc = InferSchemaType<typeof splitSchema> & { _id: Types.ObjectId };
 
-export const Split = model('Split', splitSchema);
+export const Split = registerModel('Split', () => mongoose.model('Split', splitSchema));
